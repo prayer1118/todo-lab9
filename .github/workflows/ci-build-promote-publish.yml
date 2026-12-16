@@ -77,9 +77,9 @@ jobs:
         run: |
           if [ -z "$IMAGE_TAG" ]; then
             # ??鍮뚮뱶??dev ?먮쭔 ??stg 쨌 prod ?먮뒗 dev ?먯꽌 寃利앺븳 ?대?吏留??щ┛??
-            [ "$TARGET_ENV" = "dev" ] || { echo "::error::${TARGET_ENV} ?밴꺽?먮뒗 dev ?먯꽌 寃利앺븳 image_tag(而ㅻ컠 SHA)媛 ?꾩슂?⑸땲??; exit 1; }
+            [ "$TARGET_ENV" = "dev" ] || { echo "::error::For stg/prod promotion, provide a previously published image_tag (commit SHA)."; exit 1; }
           else
-            [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::image_tag ??而ㅻ컠 SHA ?ъ빞 ?⑸땲?? '$IMAGE_TAG'"; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::image_tag must be a commit SHA: $IMAGE_TAG"; exit 1; }
           fi
 
   # ?? 1. 寃??(ci.yml 怨??숈씪) ?????????????????????????????????????????????????
@@ -279,7 +279,7 @@ jobs:
     steps:
       - name: Check image tag
         run: |
-          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::image_tag ??而ㅻ컠 SHA: '$IMAGE_TAG'"; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::image_tag must be a commit SHA: $IMAGE_TAG"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: ${{ env.CONFIG_REPO }}
@@ -320,7 +320,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
         run: |
-          if [ -z "$(git status --porcelain)" ]; then echo "?대? ${IMAGE_TAG} ?낅땲??; exit 0; fi
+          if [ -z "$(git status --porcelain)" ]; then echo "Image ${IMAGE_TAG} is already up to date."; exit 0; fi
           SHORT="${IMAGE_TAG:0:7}"
           BRANCH="promote/${TARGET_ENV}-${SHORT}"
           git config user.name  "github-actions[bot]"
@@ -331,8 +331,8 @@ jobs:
           # 媛숈? SHA 濡??ъ떎?됲빐???ㅽ뙣?섏? ?딅룄濡? 遊??꾩슜 釉뚮옖移섎뒗 ??뼱?곌퀬(--force), ?대┛ PR ???덉쑝硫??덈줈 留뚮뱾吏 ?딅뒗??
           git push --force origin "$BRANCH"
           PR_URL=$(gh pr list --repo "$CONFIG_REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // ""')
-          if [ -n "$PR_URL" ]; then echo "?대┛ ?밴꺽 PR ???대? ?덉뼱 釉뚮옖移섎쭔 媛깆떊?덉뒿?덈떎: $PR_URL"; exit 0; fi
+          if [ -n "$PR_URL" ]; then echo "Updated existing promotion PR: $PR_URL"; exit 0; fi
           gh pr create --repo "$CONFIG_REPO" --base main --head "$BRANCH" \
             --title "promote(${TARGET_ENV}): todo-app ${SHORT}" \
-            --body "Source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${IMAGE_TAG} 쨌 癒몄? ??todo-${TARGET_ENV} 瑜?Sync ?섎㈃ Argo CD 媛 ?숆린?뷀븯怨? PostSync Hook ???댁쟾 ?④퀎 ??stg ??dev, prod ??dev 쨌 stg)????젣?⑸땲?? 濡ㅻ갚? ??PR ??癒몄? 而ㅻ컠 revert"
+            --body "Source: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${IMAGE_TAG}. Merge this PR to promote todo-${TARGET_ENV}."
 
